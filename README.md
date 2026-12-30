@@ -72,7 +72,10 @@ The Cargo workspace is split into six crates:
 [Installing the desktop app](#installing-the-desktop-app) below in one step: it stops and
 uninstalls any existing `clipd` first, builds and installs `clipd`/`clip-hotkey-trigger` onto
 `$PATH`, writes/enables the systemd `--user` service and restarts it against the fresh build,
-then builds the desktop app and installs it as a `.deb`. Safe to re-run any time you pull new
+then builds the desktop app, installs it as a `.deb`, and adds a `~/.config/autostart/` entry so
+the UI (tray icon included) comes up automatically at login too — a plain `.deb` install only adds
+an application-menu launcher, not autostart, so without this last step only `clipd` would survive
+a reboot and you'd have to launch the UI by hand every time. Safe to re-run any time you pull new
 changes — it always ends with the currently-running daemon matching what's on disk, rather than
 silently leaving an old process running against a newer binary.
 
@@ -210,6 +213,17 @@ sudo apt install ./crates/clip-ui-tauri/src-tauri/target/release/bundle/deb/*.de
 This registers a normal `ClipDeck` application entry (with tray icon) in your desktop's application
 menu. Launch it like any other app — it will connect to the `clipd` service you installed above.
 
+This only adds a menu launcher, not autostart — the app won't come back on its own after a reboot
+or logout unless you add that yourself:
+
+```sh
+mkdir -p ~/.config/autostart
+cp /usr/share/applications/ClipDeck.desktop ~/.config/autostart/clipdeck.desktop
+echo "X-GNOME-Autostart-enabled=true" >> ~/.config/autostart/clipdeck.desktop
+```
+
+(`scripts/install.sh` does this step for you automatically.)
+
 ## Configuration
 
 `clipd` resolves its config, data, and cache directories via the standard XDG base directories:
@@ -248,7 +262,8 @@ systemctl --user disable --now clipd.service
 rm ~/.config/systemd/user/clipd.service
 systemctl --user daemon-reload
 cargo uninstall clipd
-sudo apt remove clipdeck   # if you installed the .deb
+sudo apt remove clip-deck   # if you installed the .deb (apt's name for the package, not "clipdeck")
+rm -f ~/.config/autostart/clipdeck.desktop
 rm -rf ~/.config/clipdeck ~/.local/share/clipdeck ~/.cache/clipdeck
 ```
 

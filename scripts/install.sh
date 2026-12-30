@@ -143,6 +143,26 @@ if [ "$INSTALL_UI" = 1 ]; then
 
   step "Installing $DEB_FILE (requires sudo)"
   sudo apt install "$DEB_FILE"
+
+  step "Setting up autostart"
+  # The .deb only adds an application-menu entry, not an autostart one -
+  # without this, the UI (unlike the clipd service) never comes back after
+  # a reboot/logout on its own. Extracted from the .deb's own desktop entry
+  # rather than hand-written, so it can't drift from the real Exec/Icon
+  # names if those ever change.
+  AUTOSTART_DIR="$HOME/.config/autostart"
+  AUTOSTART_FILE="$AUTOSTART_DIR/clipdeck.desktop"
+  mkdir -p "$AUTOSTART_DIR"
+  EXTRACT_DIR="$(mktemp -d)"
+  dpkg-deb -x "$DEB_FILE" "$EXTRACT_DIR"
+  SOURCE_DESKTOP="$(find "$EXTRACT_DIR/usr/share/applications" -name '*.desktop' 2>/dev/null | head -n1)"
+  if [ -n "$SOURCE_DESKTOP" ]; then
+    { cat "$SOURCE_DESKTOP"; echo "X-GNOME-Autostart-enabled=true"; } > "$AUTOSTART_FILE"
+    echo "  wrote $AUTOSTART_FILE"
+  else
+    echo "warning: no .desktop file found inside $DEB_FILE - skipping autostart setup" >&2
+  fi
+  rm -rf "$EXTRACT_DIR"
 fi
 
 step "Done"
